@@ -1,0 +1,39 @@
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: "gateway-dev"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []   # wire Alertmanager here in production
+
+rule_files:
+  - "/etc/prometheus/alerts.yml"
+
+scrape_configs:
+  # ── Gateway (native process on host) ─────────────────────────────────────
+  - job_name: "gateway"
+    static_configs:
+      - targets: ["host.docker.internal:9090"]
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # ── Redis ─────────────────────────────────────────────────────────────────
+  # Uncomment after deploying redis-exporter alongside redis-gateway:
+  # - job_name: "redis"
+  #   static_configs:
+  #     - targets: ["redis-exporter:9121"]
+
+  # ── PostgreSQL ────────────────────────────────────────────────────────────
+  # Uncomment after deploying postgres-exporter:
+  # - job_name: "postgres"
+  #   static_configs:
+  #     - targets: ["postgres-exporter:9187"]
+
+  # ── Kafka (JMX exporter) ─────────────────────────────────────────────────
+  # Uncomment after deploying jmx-exporter sidecar on each broker:
+  # - job_name: "kafka"
+  #   static_configs:
+  #     - targets: ["kafka-1:9999", "kafka-2:9999", "kafka-3:9999"]

@@ -1,0 +1,78 @@
+groups:
+  - name: gateway.slo
+    interval: 30s
+    rules:
+      # ── Error rate SLO ───────────────────────────────────────────────────
+      - alert: GatewayHighErrorRate
+        expr: |
+          (
+            sum(rate(gateway_requests_total{status_code=~"5.."}[5m]))
+            /
+            sum(rate(gateway_requests_total[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Gateway 5xx error rate > 5 %"
+          description: >
+            The 5xx error rate has been above 5 % for the past 5 minutes.
+            Current value: {{ printf "%.2f" $value | humanizePercentage }}.
+
+      # ── Latency SLO ──────────────────────────────────────────────────────
+      - alert: GatewayHighLatency
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (le) (rate(gateway_request_duration_seconds_bucket[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Gateway P99 latency > 500 ms"
+          description: >
+            P99 request latency has been above 500 ms for the past 5 minutes.
+            Current P99: {{ $value | humanizeDuration }}.
+
+      # ── Upstream health ───────────────────────────────────────────────────
+      - alert: UpstreamDown
+        expr: gateway_upstream_health == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Upstream {{ $labels.upstream_id }} is unhealthy"
+          description: >
+            Upstream {{ $labels.upstream_id }} has been reporting unhealthy
+            for more than 2 minutes. Traffic may be failing.
+
+      # ── Circuit breaker ───────────────────────────────────────────────────
+      - alert: CircuitBreakerOpen
+        expr: gateway_circuit_breaker_state == 1
+        for: 1m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Circuit breaker open for {{ $labels.upstream_id }}"
+          description: >
+            The circuit breaker for upstream {{ $labels.upstream_id }} has
+            been in the OPEN state for more than 1 minute. Fast-failing requests.
+
+  - name: gateway.kafka
+    rules:
+      - alert: KafkaPublishErrorsHigh
+        expr: sum(rate(gateway_kafka_publish_errors_total[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Kafka publish errors > 0.1/s"
+          description: >
+            The gateway is failing to publish more than 0.1 events/s to Kafka.
+            Audit logs and metrics may be incomplete.
